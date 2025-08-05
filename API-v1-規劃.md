@@ -18,33 +18,69 @@
 
 ---
 
+## 1‑A. 認證與登入
+
+> 對照設計稿：支援 **Google / Apple / Facebook OAuth** 以及 **DID QR 掃碼** 四種登入流程。成功登入後統一取得 **JWT access‑token / refresh‑token**。
+>
+> JWT Payload 標準欄位：`sub`(userId) `iat` `exp`，自定義：`email` `name` `avatar` `provider`。Access‑token 15 分鐘，Refresh‑token 30 天。
+
+| 類別   | Path                              | Method | 描述                                            |       |            |
+| ---- | --------------------------------- | ------ | --------------------------------------------- | ----- | ---------- |
+| Auth | `/auth/providers`                 | `GET`  | 回傳可用第三方登入清單（前端顯示按鈕文字、Client‑ID）               |       |            |
+| Auth | `/auth/oauth/{provider}/url`      | `GET`  | 取得跳轉 URL（state / PKCE）<br>\`provider = google | apple | facebook\` |
+| Auth | `/auth/oauth/{provider}/callback` | `POST` | 第三方回傳 `code`，後端交換 token → 簽發本地 JWT            |       |            |
+| Auth | `/auth/did/qrcode`                | `POST` | 產生 QR code (base64) 與 `sessionId`，前端展示        |       |            |
+| Auth | `/auth/did/verify`                | `POST` | 行動端掃描後呼叫此端點 → 驗證成功簽發 JWT                      |       |            |
+| Auth | `/auth/refresh`                   | `POST` | 以 refresh‑token 換新 access‑token               |       |            |
+| Auth | `/auth/logout`                    | `POST` | 將 refresh‑token 加入 block‑list                 |       |            |
+
+**DID 登入時序圖（摘要）**
+
+```
+User ──opens login page─────────────────────────────────────────▶ FE
+FE ──POST /auth/did/qrcode─────────────────────────────────────▶ BE
+BE ──returns { sessionId, qrBase64 }───────────────────────────▶ FE
+User (mobile) ──scan QR────────────────────────────────────────▶ Mobile‑App
+Mobile‑App ──send signed DID & sessionId → /auth/did/verify──▶ BE
+BE ──verify & returns { accessToken, refreshToken }───────────▶ Mobile‑App
+BE ──WebSocket push "login success" to FE────────────────────▶ FE
+FE ──store tokens & redirect──────────────────────────────────▶ User
+```
+
+> **安全考量**
+>
+> 1. OAuth callback 端點只接受後端呼叫（state & PKCE 驗證）
+> 2. DID 登入使用 Redis 暫存 `sessionId` (TTL 3 分鐘)。
+> 3. Refresh‑token 持久化於 DB `user_token` 表；登出／強制失效時加入 block‑list。
+
+---
+
 ## 2. 通用回應格式
 
+> **統一回傳 Wrapper**
+> 所有端點皆回傳以下五個欄位，方便前後端共用攔截器統一處理。
+
+| 欄位        | 型別      | 說明                                                                      |
+| --------- | ------- | ----------------------------------------------------------------------- |
+| `powerby` | string  | 固定 `BusinessMonitor api 1.0.0`（版本字樣後續自動生成）                              |
+| `success` | boolean | 成功 `true`，失敗 `false`                                                    |
+| `code`    | string  | 業務代碼，成功固定 `OK`；常見失敗包含 `VALIDATION_ERROR`、`UNAUTHENTICATED`、`NOT_FOUND`… |
+| `message` | string  | 對人類友善的描述文字                                                              |
+| `payload` | any     | 實際資料物件（或陣列）；失敗時為 `null`                                                 |
+
 ```jsonc
 {
+  "powerby": "BusinessMonitor api 1.0.0",
   "success": true,
-  "data": { /* 實際載荷 */ },
-  "error": null,
-  "meta": {
-    "reqId": "9e72c2c1-…",
-    "timestamp": "2025-08-05T02:40:12Z"
+  "code": "OK",
+  "message": "List fetched successfully",
+  "payload": {
+    /* response data */
   }
 }
 ```
 
-* `success` → `false` 時，`error` 內容如下：
-
-```jsonc
-{
-  "code": "VALIDATION_ERROR",
-  "message": "pageSize must be between 1 and 100",
-  "fields": {
-    "pageSize": "must be ≤ 100"
-  }
-}
-```
-
-常見 `code`：`UNAUTHENTICATED` `NOT_FOUND` `FORBIDDEN` `RATE_LIMITED` `SERVER_ERROR` …
+*當 `success` 為 `false` 時，`payload` 應為 `null`，`code` 與 `message` 提供錯誤明細（例：`code = "VALIDATION_ERROR"`, `message = "pageSize must be ≤ 100"`）。*
 
 ---
 
