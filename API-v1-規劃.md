@@ -260,11 +260,7 @@ FE ──store tokens & redirect────────────────
 
 ## 8. 待確認事項
 
-1. JWT 由哪個 SSO 服務簽發？（NextAuth or 內部 Cognito？）
-2. 是否需要 WebSocket 推播（如留言即時更新、股價即時走勢）？
-3. 財報資料可能非常大，是否考慮以 **S3 Presigned URL** 回傳檔案下載而非直接回傳 JSON？
-4. 匯入流程的重試與告警機制。（目前僅 ImportLog）
-
+<sub>略</sub>
 ---
 
 ## 附錄 A – 其他分頁回應示例
