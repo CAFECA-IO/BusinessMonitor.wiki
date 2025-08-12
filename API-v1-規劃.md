@@ -103,9 +103,6 @@ FE ──store tokens & redirect────────────────
 | 公司詳細       | `/companies/{id}/flags`      | `GET`      | 紅／綠旗分頁        |
 | 公司留言       | `/companies/{id}/comments`   | `GET/POST` | 讀取／新增留言       |
 | 公司留言       | `/comments/{id}/like`        | `POST`     | 按讚或撤銷         |
-| 匯入         | `/import/jobs`               | `POST`     | 建立批次匯入工作      |
-| 匯入         | `/import/jobs/{id}`          | `GET`      | 匯入進度          |
-| 匯入 Webhook | `/import/jobs/{id}/callback` | `POST`     | Worker 回報     |
 
 ---
 
@@ -223,25 +220,7 @@ FE ──store tokens & redirect────────────────
 
 ---
 
-## 6. 匯入批次
-
-### 6.1 建立工作
-
-`POST /v1/import/jobs`
-
-```jsonc
-{ "folderPath": "s3://cafeca-import/20250805/", "fileName": "company_20250805.zip" }
-```
-
-* 回傳 `jobId`，Worker 透過 SQS 觸發。
-
-### 6.2 查詢進度
-
-`GET /v1/import/jobs/{id}` → `status = pending | in_progress | completed | failed`
-
----
-
-## 7. 狀態碼對照
+## 6. 狀態碼對照
 
 | HTTP Code | 說明            |
 | --------- | ------------- |
@@ -258,11 +237,6 @@ FE ──store tokens & redirect────────────────
 
 ---
 
-## 8. 待確認事項
-
-<sub>略</sub>
-
----
 
 ## 附錄 A – 其他分頁回應示例
 
