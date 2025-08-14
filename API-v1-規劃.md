@@ -289,6 +289,3 @@ export type AutocompletePayload = AutocompleteItem[];
 * `flags.green / flags.red` 對應 UI 兩個旗子數。
 * 所有金額/數值/比率以**字串**回傳避免 JS 浮點誤差；前端只做顯示與樣式處理。
 
----
-
-如果你要我把這份規格同步成 `OpenAPI 3.1 (YAML)` 或者幫你產生 `zod` schema（前後端共享 runtime 驗證），我可以直接產出一版給你。
