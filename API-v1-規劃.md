@@ -2,15 +2,15 @@
 
 ## 1) 基本資訊
 
-| 項目           | 說明                                                   |
-| ------------ | ---------------------------------------------------- |
-| Base URL     | `https://api.cafeca.com/business-monitor`            |
-| 版控策略         | `/v1/...`；破壞性變更升至 `/v2`                              |
-| 格式           | JSON（UTF-8），時間 `ISO-8601`（UTC+0）                     |
-| Content-Type | `application/json; charset=utf-8`                    |
-| 認證           | JWT：`Authorization: Bearer <token>`；公開查詢免登入，寫入/刪除需登入 |
-| Rate-Limit   | 匿名 60 req/min；已授權 600 req/min（超量 429）                |
-| 分頁           | 預設 `page=1&pageSize=20`，最大 `pageSize=100`            |
+| 項目           | 說明                                                          |
+| ------------ | ----------------------------------------------------------- |
+| Base URL     | `https://api.cafeca.com/business-monitor`                   |
+| 版控策略         | 路徑加版本：`/v1/...`；破壞性變更升至 `/v2`                               |
+| 格式           | JSON（UTF-8），時間 `ISO-8601`（UTC+0）                            |
+| Content-Type | `application/json; charset=utf-8`                           |
+| 認證           | JWT：`Authorization: Bearer <token>`；**公開查詢免登入**；寫入/按讚/分享需登入 |
+| Rate-Limit   | 匿名 `60 req/min`；已授權 `600 req/min`（超量回 `429`）                |
+| 分頁           | 預設 `page=1&pageSize=20`，最大 `pageSize=100`                   |
 
 ---
 
@@ -23,47 +23,24 @@ export type ApiCode =
   | 'UNAUTHENTICATED'
   | 'FORBIDDEN'
   | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'RATE_LIMITED'
   | 'SERVER_ERROR';
 
 export type ApiResponse<T> = {
   powerby: 'BusinessMonitor api 1.0.0';
   success: boolean;
-  code: ApiCode;          // 成功固定 'OK'
-  message: string;        // 人類可讀訊息
-  payload: T | null;      // 失敗時為 null
+  code: ApiCode;     // 成功固定 'OK'
+  message: string;   // 人類可讀訊息
+  payload: T | null; // 失敗時為 null
 };
-```
-
-**成功例**
-
-```json
-{
-  "powerby": "BusinessMonitor api 1.0.0",
-  "success": true,
-  "code": "OK",
-  "message": "List fetched successfully",
-  "payload": { /* data */ }
-}
-```
-
-**失敗例**
-
-```json
-{
-  "powerby": "BusinessMonitor api 1.0.0",
-  "success": false,
-  "code": "VALIDATION_ERROR",
-  "message": "q is required",
-  "payload": null
-}
 ```
 
 ---
 
-## 3) 通用型別（前後端共享）
+## 3) 共用型別（前後端共享）
 
 ```ts
-// 排序（如無排序可省略）
 export type SortOrder = 'asc' | 'desc';
 export type SortSpec = ReadonlyArray<{ sortBy: string; sortOrder: SortOrder }>;
 
@@ -78,10 +55,13 @@ export type Pagination = {
   note?: string;
 };
 
-// 泛型分頁容器（payload 內部實際資料形狀）
-export type Paginated<TItem> = {
+export type Paginated<TItem> = Pagination & {
   items: ReadonlyArray<TItem>;
-} & Pagination;
+};
+
+// 數字以字串回傳以避免 JS 浮點誤差
+export type DecimalString = string; // e.g. "1209.50"
+export type BigIntString = string;  // e.g. "9876543210"
 ```
 
 ---
@@ -89,22 +69,24 @@ export type Paginated<TItem> = {
 ## 4) 資源型別
 
 ```ts
-export type TrendPoint = { date: string; close: string }; // 近 30 筆，由舊到新
+export type TrendPoint = { date: string; close: DecimalString }; // 由舊到新
+
+export type Flags = { green: number; red: number };
 
 export type CompanyCard = {
   id: number;
   name: string;
   registrationNo: string;
-  logoUrl: string | null;
-  status: string | null;
-  foreignCompanyName: string | null;
-  address: string | null;
-  flags: { green: number; red: number };  // flag_value >0 視為綠旗；<0 視為紅旗
+  logoUrl?: string | null;
+  status?: string | null;
+  foreignCompanyName?: string | null;
+  address?: string | null;
+  flags: Flags;
   market: {
-    last: string | null;      // 最新收盤價（字串，避免浮點誤差）
-    change: string | null;    // 與前一筆差額（字串，兩位小數）
-    changePct: string | null; // 漲跌幅百分比（字串，兩位小數；不含 % 符號）
-    sparkline: TrendPoint[];
+    last: DecimalString | null;
+    change: DecimalString | null;
+    changePct: DecimalString | null;
+    sparkline: ReadonlyArray<TrendPoint>;
   };
 };
 
@@ -112,7 +94,127 @@ export type AutocompleteItem = {
   id: number;
   name: string;
   registrationNo: string;
+  logoUrl?: string | null;
+};
+
+/** Basic 頁面聚合 */
+export type CompanyBasicCard = {
+  id: number;
+  name: string;
+  registrationNo: string;
   logoUrl: string | null;
+  representative: string | null;
+  registrationCountry: string | null;
+  establishedDate: string | null;        // YYYY-MM-DD
+  capitalAmount: DecimalString | null;
+  paidInCapital: DecimalString | null;
+  capitalRanking: number | null;
+  address: string | null;
+  websiteUrl: string | null;
+  status: string | null;
+  lastUpdateTime: string;                // ISO-8601
+  flags: Flags;
+};
+
+export type InvestorItem = {
+  name: string;
+  position: string | null;
+  sharesHeld: DecimalString | null;      // 比例字串，例如 "0.5"
+  representativeOfJuridicalPerson: string | null;
+};
+
+export type BusinessScopeItem = { code: string; description: string | null };
+
+export type HistoryItem = { date: string; type: string; detail: unknown };
+
+export type RelatedCompanyItem = {
+  id: number;
+  businessId: string | null;
+  name: string;
+  relationType: string | null;
+  date: string; // YYYY-MM-DD
+};
+
+export type MarketPayload = {
+  last: DecimalString | null;
+  change: DecimalString | null;
+  changePct: DecimalString | null;
+  sparkline: ReadonlyArray<TrendPoint>;
+};
+
+/** Operations 區塊 */
+export type TradeRow = {
+  year: number;
+  month: string;                 // e.g. "2025-03"
+  totalImportUSD: DecimalString;
+  totalExportUSD: DecimalString;
+};
+
+export type TenderRow = {
+  projectTitle: string;
+  agencyName: string;
+  awardDate: string;             // YYYY-MM-DD
+  awardAmount: DecimalString | null;
+  awarded: boolean;
+};
+
+export type TrademarkRow = {
+  name: string;
+  applicationNo: string;
+  status: string;
+  imageUrl: string | null;
+};
+
+export type PatentRow = {
+  title: string;
+  applicationNo: string;
+  kind?: string;
+  date: string;                  // YYYY-MM-DD
+  status?: string;
+};
+
+export type PoliticalRow = {
+  event: string;
+  amount: DecimalString;
+  date: string;                  // YYYY-MM-DD
+  recipient?: string;
+};
+
+/** Flags 頁籤 */
+export type FlagItem = {
+  date: string;                  // YYYY-MM-DD
+  title: string;
+  level: number;                 // 1–5
+  sourceUrl?: string;
+};
+
+/** Discussion（留言） */
+export type AnnouncementItem = {
+  date: string;                  // YYYY-MM-DD
+  title: string;
+  url?: string;
+};
+
+export type CommentItem = {
+  id: number;
+  userName: string;
+  userAvatar?: string | null;
+  content: string;
+  createdAt: string;             // ISO-8601
+  likes: number;
+  comments: number;              // 回覆數
+  shares: number;
+  // （可選）是否由本人按讚（若已登入）
+  likedByMe?: boolean;
+};
+
+export type CreateCommentBody = {
+  content: string;               // 1..2000 字
+};
+
+export type CreateReplyBody = {
+  content: string;               // 1..2000 字
+  parentId: number;              // 要回覆的留言 id
 };
 ```
 
@@ -120,132 +222,281 @@ export type AutocompleteItem = {
 
 ## 5) 端點
 
+> 下面所有 `payload` 皆包在 `ApiResponse<T>` 中回傳。
+
 ### 5.1 Autocomplete
 
-`GET /v1/autocomplete`
+```
+GET /v1/autocomplete
+```
 
 **Query**
 
-| 參數      | 型別     | 必要 | 說明            |
-| ------- | ------ | -- | ------------- |
-| `q`     | string | ✅  | 關鍵字（建議長度 ≥ 2） |
-| `limit` | number |    | 預設 10，最大 20   |
+| 參數    | 型別     | 必要 | 說明            |
+| ----- | ------ | -- | ------------- |
+| q     | string | ✅  | 關鍵字（建議 ≥ 2 字） |
+| limit | number |    | 預設 10，最大 20   |
 
 **200**
 
 ```ts
-type AutocompletePayload = AutocompleteItem[];
-type AutocompleteResponse = ApiResponse<AutocompletePayload>;
-```
-
-**成功範例**
-
-```json
-{
-  "powerby":"BusinessMonitor api 1.0.0",
-  "success":true,
-  "code":"OK",
-  "message":"OK",
-  "payload":[
-    {"id":12,"name":"Future Tech Group","registrationNo":"23456789","logoUrl":"..."}
-  ]
-}
+type AutocompleteResponse = ApiResponse<ReadonlyArray<AutocompleteItem>>;
 ```
 
 ---
 
 ### 5.2 公司搜尋（清單卡片）
 
-`GET /v1/companies/search`
+```
+GET /v1/companies/search
+```
 
 **Query**
 
-| 參數         | 型別     | 必要 | 說明                                       |
-| ---------- | ------ | -- | ---------------------------------------- |
-| `q`        | string | ✅  | 名稱/統編。短字與中文走 ILIKE；一般走 trigram + 統編前綴/全等 |
-| `page`     | number |    | 預設 1                                     |
-| `pageSize` | number |    | 預設 20，最大 100                             |
+| 參數       | 型別     | 必要 | 說明                        |
+| -------- | ------ | -- | ------------------------- |
+| q        | string | ✅  | 名稱或統編（支援 ILIKE / trigram） |
+| page     | number |    | 預設 1                      |
+| pageSize | number |    | 預設 20，最大 100              |
 
 **200**
 
 ```ts
-export type CompaniesSearchPayload = Paginated<CompanyCard>;
-export type CompaniesSearchResponse = ApiResponse<CompaniesSearchPayload>;
+type CompaniesSearchPayload = Paginated<CompanyCard>;
+type CompaniesSearchResponse = ApiResponse<CompaniesSearchPayload>;
 ```
-
-**成功範例**
-
-```json
-{
-  "powerby":"BusinessMonitor api 1.0.0",
-  "success":true,
-  "code":"OK",
-  "message":"List fetched successfully",
-  "payload":{
-    "items":[
-      {
-        "id":12,
-        "name":"Forward Thinking Systems",
-        "registrationNo":"49374028",
-        "logoUrl":"https://…/logo.png",
-        "status":"active",
-        "foreignCompanyName":null,
-        "address":"Taipei …",
-        "flags":{"green":2,"red":2},
-        "market":{
-          "last":"17.50",
-          "change":"0.05",
-          "changePct":"0.26",
-          "sparkline":[
-            {"date":"2025-07-01","close":"17.00"},
-            {"date":"2025-07-02","close":"17.10"}
-          ]
-        }
-      }
-    ],
-    "page":1,
-    "pageSize":10,
-    "total":325,
-    "pages":33,
-    "hasNext":true,
-    "hasPrev":false
-  }
-}
-```
-
-**404**
-
-```json
-{"powerby":"BusinessMonitor api 1.0.0","success":false,"code":"NOT_FOUND","message":"No companies found","payload":null}
-```
-
-> 備註
->
-> * 清單每家公司回傳近 30 筆 `sparkline`；`last/change/changePct` 由後端計算好。
-> * `flags` 來自 `risk_flag`：`flag_value > 0 → green`；`flag_value < 0 → red`。
-> * 金額/比率以 **字串** 回傳，避免 JS 浮點誤差。
 
 ---
 
-### 5.3 公司詳細 – Basic
+### 5.3 首頁區塊
 
-`GET /v1/companies/{id}/basic`
+```
+GET /v1/companies/new?limit=10
+GET /v1/companies/most-viewed?limit=10
+POST /v1/companies/:id/view        // 記一次瀏覽（去重：ip/session/日）
+```
 
-> 型別與欄位依 UI 最終確定後補；此端點聚合 `company` 基本資料、投資人、營業項目、沿革、關聯公司等。
+**200**
 
-（其餘 `/market`、`/operations`、`/financial`、`/flags` 分頁依此模式延伸。）
+```ts
+type CompanyListResponse = ApiResponse<ReadonlyArray<CompanyCard>>;
+type VoidResponse = ApiResponse<null>;
+```
 
 ---
 
-## 6) 狀態碼對照
+### 5.4 公司詳細 – Basic
+
+```
+GET /v1/companies/:id/basic
+```
+
+**200**
+
+```ts
+type CompanyBasicPayload = {
+  card: CompanyBasicCard;
+  investors: ReadonlyArray<InvestorItem>;
+  businessScopes: ReadonlyArray<BusinessScopeItem>;
+  history: ReadonlyArray<HistoryItem>;
+  related: ReadonlyArray<RelatedCompanyItem>;
+};
+type CompanyBasicResponse = ApiResponse<CompanyBasicPayload>;
+```
+
+---
+
+### 5.5 公司詳細 – Market Info
+
+```
+GET /v1/companies/:id/market?range=7d|1m|3m|6m|1y&limit=override
+```
+
+> `limit` 可覆蓋預設（內部會 clamp 10..365）
+
+**200**
+
+```ts
+type CompanyMarketResponse = ApiResponse<MarketPayload>;
+```
+
+---
+
+### 5.6 公司詳細 – Operations
+
+```
+GET /v1/companies/:id/operations/trade?year=YYYY&page&pageSize
+GET /v1/companies/:id/operations/tenders?page&pageSize
+GET /v1/companies/:id/operations/trademarks?page&pageSize
+GET /v1/companies/:id/operations/patents?page&pageSize
+GET /v1/companies/:id/operations/political-contributions?page&pageSize
+GET /v1/companies/:id/operations/political-donations?page&pageSize
+```
+
+**200**
+
+```ts
+type TradeResponse      = ApiResponse<Paginated<TradeRow>>;
+type TenderResponse     = ApiResponse<Paginated<TenderRow>>;
+type TrademarkResponse  = ApiResponse<Paginated<TrademarkRow>>;
+type PatentResponse     = ApiResponse<Paginated<PatentRow>>;
+type PoliticalResponse  = ApiResponse<Paginated<PoliticalRow>>;
+```
+
+---
+
+### 5.7 公司詳細 – Financial Report（iframe）
+
+```
+POST /v1/companies/:id/reports/iframe
+```
+
+**Body**
+
+```ts
+type ReportKind =
+  | 'balance_sheet'
+  | 'cash_flow'
+  | 'income_statement'
+  | 'profitability'
+  | 'investment_advisory'
+  | 'solvency';
+
+type IframeRequestBody = {
+  report: ReportKind;
+  period?: string; // YYYY | YYYY-Qn | YYYY-MM-DD
+};
+```
+
+**200**
+
+```ts
+type IframeSignedUrl = { url: string; expiresAt: string /* ISO-8601 */ };
+type IframeResponse = ApiResponse<IframeSignedUrl>;
+```
+
+> 需登入（401）。建議增加 CSP：`frame-src <report-origin>`。
+
+---
+
+### 5.8 公司詳細 – Flags
+
+```
+GET /v1/companies/:id/flags?type=red|green&page&pageSize
+```
+
+**200**
+
+```ts
+type CompanyFlagsResponse = ApiResponse<Paginated<FlagItem>>;
+```
+
+---
+
+### 5.9 公司詳細 – Discussion（留言）
+
+#### 5.9.1 Important Announcements（左側清單）
+
+```
+GET /v1/companies/:id/announcements?limit=20
+```
+
+**200**
+
+```ts
+type AnnouncementsResponse = ApiResponse<ReadonlyArray<AnnouncementItem>>;
+```
+
+---
+
+#### 5.9.2 列表（右側留言牆）
+
+```
+GET /v1/companies/:id/comments?q=&sort=newest|oldest|most_liked&page&pageSize
+```
+
+**Query**
+
+| 參數       | 型別     | 必要 | 說明             |
+| -------- | ------ | -- | -------------- |
+| q        | string |    | 內容關鍵字（全文 LIKE） |
+| sort     | enum   |    | 預設 `newest`    |
+| page     | number |    | 預設 1           |
+| pageSize | number |    | 預設 20，最大 100   |
+
+**200**
+
+```ts
+type CompanyCommentsResponse = ApiResponse<Paginated<CommentItem>>;
+```
+
+---
+
+#### 5.9.3 新增留言 / 回覆
+
+```
+POST /v1/companies/:id/comments
+```
+
+**Body**
+
+```ts
+type CreateCommentRequest = CreateCommentBody | CreateReplyBody;
+```
+
+**201**
+
+```ts
+type CreateCommentResponse = ApiResponse<CommentItem>;
+```
+
+> 需登入（401）。限制速率建議：`10 req/min`。內容 1–2000 字，支援換行，不支援 HTML。
+
+---
+
+#### 5.9.4 按讚 / 取消讚（idempotent toggle）
+
+```
+POST /v1/comments/:commentId/like
+```
+
+**200**
+
+```ts
+type LikePayload = { liked: boolean; likes: number };
+type LikeResponse = ApiResponse<LikePayload>;
+```
+
+> 需登入（401）。重複呼叫會在「讚 / 取消」間切換。
+
+---
+
+#### 5.9.5 分享計數（單純加一）
+
+```
+POST /v1/comments/:commentId/share
+```
+
+**200**
+
+```ts
+type SharePayload = { shares: number };
+type ShareResponse = ApiResponse<SharePayload>;
+```
+
+> 需登入（401）。如需嚴謹可加 `Idempotency-Key`，此版先不實作。
+
+---
+
+## 6) HTTP 狀態碼對照
 
 | HTTP | 說明            |
 | ---- | ------------- |
 | 200  | 成功            |
 | 201  | 建立成功          |
 | 204  | 成功但無內容        |
-| 400  | 參數錯誤/驗證失敗     |
-| 401  | 未登入或 Token 失效 |
+| 400  | 驗證/參數錯誤       |
+| 401  | 未登入或 Token 無效 |
 | 403  | 已登入但權限不足      |
 | 404  | 資源不存在         |
 | 409  | 資源衝突          |
@@ -253,4 +504,41 @@ export type CompaniesSearchResponse = ApiResponse<CompaniesSearchPayload>;
 | 500  | 伺服器錯誤         |
 
 ---
+
+## 7) 串接備註（前端要點）
+
+* **所有金額/比率**以**字串**回傳（`DecimalString`），前端展示時再格式化。
+* **時間**統一 ISO-8601（UTC+0）；僅展示日的欄位使用 `YYYY-MM-DD`。
+* **列表統計**（like / comments / shares）為整數；`likedByMe` 僅在已登入情況提供。
+* **快取建議**：
+
+  * `GET /companies/new`、`/most-viewed`：`s-maxage=60, stale-while-revalidate=300`
+  * `GET /companies/:id/market`：`s-maxage=30`
+  * 其他 GET 預設 `no-store`，由前端自行快取。
+* **權限**：查詢免登入；留言/按讚/分享/iframe 需登入。
+
+---
+
+## 8) Route 
+
+```
+src/app/api/v1/autocomplete/route.ts
+src/app/api/v1/companies/search/route.ts
+src/app/api/v1/companies/new/route.ts
+src/app/api/v1/companies/most-viewed/route.ts
+src/app/api/v1/companies/[id]/view/route.ts           // POST
+src/app/api/v1/companies/[id]/basic/route.ts
+src/app/api/v1/companies/[id]/market/route.ts
+src/app/api/v1/companies/[id]/operations/trade/route.ts
+src/app/api/v1/companies/[id]/operations/tenders/route.ts
+src/app/api/v1/companies/[id]/operations/trademarks/route.ts
+src/app/api/v1/companies/[id]/operations/patents/route.ts
+src/app/api/v1/companies/[id]/operations/political-contributions/route.ts
+src/app/api/v1/companies/[id]/operations/political-donations/route.ts
+src/app/api/v1/companies/[id]/reports/iframe/route.ts // POST
+src/app/api/v1/companies/[id]/announcements/route.ts
+src/app/api/v1/companies/[id]/comments/route.ts       // GET, POST
+src/app/api/v1/comments/[commentId]/like/route.ts     // POST
+src/app/api/v1/comments/[commentId]/share/route.ts    // POST
+```
 
