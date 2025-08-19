@@ -625,7 +625,3 @@ src/app/api/v1/companies/[id]/reports/iframe/route.ts // POST
 src/app/api/v1/companies/[id]/announcements/route.ts
 src/app/api/v1/companies/[id]/comments/route.ts       // GET
 ```
-
-
-~src/app/api/v1/comments/[commentId]/like/route.ts     // POST~
-~src/app/api/v1/comments/[commentId]/share/route.ts    // POST~
