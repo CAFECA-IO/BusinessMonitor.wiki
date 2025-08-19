@@ -517,7 +517,7 @@ type CompanyCommentsResponse = ApiResponse<Paginated<CommentItem>>;
 
 ---
 
-#### 5.10.3 新增留言 / 回覆
+#### (先不做，先做登入) 5.10.3 新增留言 / 回覆
 
 ```
 POST /v1/companies/:id/comments
@@ -539,7 +539,7 @@ type CreateCommentResponse = ApiResponse<CommentItem>;
 
 ---
 
-#### 5.10.4 按讚 / 取消讚（idempotent toggle）
+#### (先不做，先做登入) 5.10.4 按讚 / 取消讚（idempotent toggle）
 
 ```
 POST /v1/comments/:commentId/like
@@ -556,7 +556,7 @@ type LikeResponse = ApiResponse<LikePayload>;
 
 ---
 
-#### 5.10.5 分享計數（單純加一）
+#### (先不做，先做登入) 5.10.5 分享計數（單純加一）
 
 ```
 POST /v1/comments/:commentId/share
