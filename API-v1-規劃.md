@@ -623,8 +623,8 @@ src/app/api/v1/companies/[id]/operations/political-contributions/route.ts
 src/app/api/v1/companies/[id]/operations/political-donations/route.ts
 src/app/api/v1/companies/[id]/reports/iframe/route.ts // POST
 src/app/api/v1/companies/[id]/announcements/route.ts
-src/app/api/v1/companies/[id]/comments/route.ts       // GET, POST
-src/app/api/v1/comments/[commentId]/like/route.ts     // POST
-src/app/api/v1/comments/[commentId]/share/route.ts    // POST
+src/app/api/v1/companies/[id]/comments/route.ts       // GET~, POST~
+~src/app/api/v1/comments/[commentId]/like/route.ts     // POST~
+~src/app/api/v1/comments/[commentId]/share/route.ts    // POST~
 ```
 
