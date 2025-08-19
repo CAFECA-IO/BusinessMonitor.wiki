@@ -142,6 +142,24 @@ export type MarketPayload = {
   sparkline: ReadonlyArray<TrendPoint>;
 };
 
+export type NewsSource = {
+  name: string;                    // 媒體名稱（如：Bloomberg）
+  domain: string;                  // 來源網域（如：bloomberg.com）
+  logoUrl?: string | null;         // 選填：媒體 Logo
+};
+
+export type NewsItem = {
+  id: string;                      // 穩定識別（建議用 source+url 的 hash）
+  title: string;
+  summary: string;                 // 1~3 段內文摘要（純文字）
+  url: string;                     // 外部新聞連結
+  imageUrl?: string | null;        // 首圖
+  source: NewsSource;
+  publishedAt: string;             // ISO-8601
+  category?: string | null;        // 選填：產業/主題分類
+  language?: string;               // 例如 'zh' | 'en'
+};
+
 /** Operations 區塊 */
 export type TradeRow = {
   year: number;
@@ -322,7 +340,74 @@ type CompanyMarketResponse = ApiResponse<MarketPayload>;
 
 ---
 
-### 5.6 公司詳細 – Operations
+### 5.6 公司新聞（News）
+
+> 對應 UI：Market Info 頁籤下方的「News」卡列表與「See More」。
+
+```
+GET /v1/companies/:id/news?q=&from=&to=&page=&pageSize=&sort=&lang=&source=
+```
+
+**Query**
+
+| 參數         | 型別     | 必要 | 說明                                                  |
+| ---------- | ------ | -- | --------------------------------------------------- |
+| `q`        | string |    | 關鍵字（標題/摘要全文 LIKE 或由後端搜尋服務處理）                        |
+| `from`     | string |    | 起始時間（ISO-8601；不含則不限）                                |
+| `to`       | string |    | 結束時間（ISO-8601；不含則不限）                                |
+| `page`     | number |    | 預設 1                                                |
+| `pageSize` | number |    | 預設 10，最大 50（列表頁建議 20，首頁區塊使用 limit=3 可改用 `See also`） |
+| `sort`     | enum   |    | `newest`（預設） \| `relevance`                         |
+| `lang`     | string |    | 語言過濾（如 `zh`、`en`）                                   |
+| `source`   | string |    | 來源網域過濾（如 `bloomberg.com`），可重覆帶多個（多值 query）          |
+
+**200**
+
+```ts
+type CompanyNewsResponse = ApiResponse<Paginated<NewsItem>>;
+```
+
+**成功範例**
+
+```json
+{
+  "powerby": "BusinessMonitor api 1.0.0",
+  "success": true,
+  "code": "OK",
+  "message": "OK",
+  "payload": {
+    "items": [
+      {
+        "id": "bloomberg.com|/news/abc123",
+        "title": "Local Community Rallies to Support New Park Initiative",
+        "summary": "Following months of spirited public debate...",
+        "url": "https://news.example.com/article/abc123",
+        "imageUrl": "https://img.example.com/abc123.jpg",
+        "source": { "name": "Example News", "domain": "news.example.com", "logoUrl": null },
+        "publishedAt": "2025-07-22T09:00:00Z",
+        "category": "Community",
+        "language": "en"
+      }
+    ],
+    "page": 1,
+    "pageSize": 3,
+    "total": 128,
+    "pages": 43,
+    "hasNext": true,
+    "hasPrev": false
+  }
+}
+```
+
+> 備註
+>
+> * **關聯邏輯**：後端以公司名稱/別名/統編與新聞索引（標題/內文/標籤）做關聯；亦可使用事先整理的 `news_company` 關聯表。
+> * **See More**：點擊後導向公司新聞列表頁，呼叫同一支 API 但 `pageSize=20`。
+> * **外部連結**：前端以 `url` 於新分頁開啟；若之後需要出站追蹤，可另增 `GET /v1/news/:id/resolve` 做 302 轉址並記錄點擊。
+
+---
+
+### 5.7 公司詳細 – Operations
 
 ```
 GET /v1/companies/:id/operations/trade?year=YYYY&page&pageSize
@@ -345,7 +430,7 @@ type PoliticalResponse  = ApiResponse<Paginated<PoliticalRow>>;
 
 ---
 
-### 5.7 公司詳細 – Financial Report（iframe）
+### 5.8 公司詳細 – Financial Report（iframe）
 
 ```
 POST /v1/companies/:id/reports/iframe
@@ -379,7 +464,7 @@ type IframeResponse = ApiResponse<IframeSignedUrl>;
 
 ---
 
-### 5.8 公司詳細 – Flags
+### 5.9 公司詳細 – Flags
 
 ```
 GET /v1/companies/:id/flags?type=red|green&page&pageSize
@@ -393,9 +478,9 @@ type CompanyFlagsResponse = ApiResponse<Paginated<FlagItem>>;
 
 ---
 
-### 5.9 公司詳細 – Discussion（留言）
+### 5.10 公司詳細 – Discussion（留言）
 
-#### 5.9.1 Important Announcements（左側清單）
+#### 5.10.1 Important Announcements（左側清單）
 
 ```
 GET /v1/companies/:id/announcements?limit=20
@@ -409,7 +494,7 @@ type AnnouncementsResponse = ApiResponse<ReadonlyArray<AnnouncementItem>>;
 
 ---
 
-#### 5.9.2 列表（右側留言牆）
+#### 5.10.2 列表（右側留言牆）
 
 ```
 GET /v1/companies/:id/comments?q=&sort=newest|oldest|most_liked&page&pageSize
@@ -432,7 +517,7 @@ type CompanyCommentsResponse = ApiResponse<Paginated<CommentItem>>;
 
 ---
 
-#### 5.9.3 新增留言 / 回覆
+#### 5.10.3 新增留言 / 回覆
 
 ```
 POST /v1/companies/:id/comments
@@ -454,7 +539,7 @@ type CreateCommentResponse = ApiResponse<CommentItem>;
 
 ---
 
-#### 5.9.4 按讚 / 取消讚（idempotent toggle）
+#### 5.10.4 按讚 / 取消讚（idempotent toggle）
 
 ```
 POST /v1/comments/:commentId/like
@@ -471,7 +556,7 @@ type LikeResponse = ApiResponse<LikePayload>;
 
 ---
 
-#### 5.9.5 分享計數（單純加一）
+#### 5.10.5 分享計數（單純加一）
 
 ```
 POST /v1/comments/:commentId/share
@@ -529,6 +614,7 @@ src/app/api/v1/companies/most-viewed/route.ts
 src/app/api/v1/companies/[id]/view/route.ts           // POST
 src/app/api/v1/companies/[id]/basic/route.ts
 src/app/api/v1/companies/[id]/market/route.ts
+src/app/api/v1/companies/[id]/news/route.ts
 src/app/api/v1/companies/[id]/operations/trade/route.ts
 src/app/api/v1/companies/[id]/operations/tenders/route.ts
 src/app/api/v1/companies/[id]/operations/trademarks/route.ts
