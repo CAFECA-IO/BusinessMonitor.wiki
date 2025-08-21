@@ -611,7 +611,7 @@ src/app/api/v1/autocomplete/route.ts
 ✅ src/app/api/v1/companies/search/route.ts
 ✅ src/app/api/v1/companies/new/route.ts
 ✅ src/app/api/v1/companies/most-viewed/route.ts
-❎ (deprecated) ~src/app/api/v1/companies/[id]/view/route.ts~           // POST
+❌ (deprecated) src/app/api/v1/companies/[id]/view/route.ts           // POST
 ✅ src/app/api/v1/companies/[id]/basic/route.ts
 ✅ src/app/api/v1/companies/[id]/market/route.ts
 ✅ src/app/api/v1/companies/[id]/news/route.ts
