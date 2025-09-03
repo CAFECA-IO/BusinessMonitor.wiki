@@ -426,22 +426,3 @@ src/app/api/v1/autocomplete/route.ts
 ✅ src/app/api/v1/companies/[id]/comments/route.ts                     // GET
 ```
 
----
-
-## 9) 資料模型說明（供後端/資料團隊）
-
-* **Political Donations / Contributions**
-
-  * 已採 **正規化** 表 `political_contribution`（欄位：`company_id`, `event`, `type` (`donation`|`contribution`), `amount` (Decimal), `date`, `recipient?`, `source?`, timestamps）。
-  * API **兩條路徑**皆讀同表，不同路徑代表不同預設/篩選或僅作語義分流；`PoliticalRow` 可含 `type` 以利前端標示。
-* **Import/Export（Trade）**
-
-  * `import_export_data.month` 可能為 `NULL` 或只有數字月份，後端一律輸出 `"YYYY-xx"`，若 `NULL` → `"YYYY-00"`；排序以 `year DESC, month DESC NULLS LAST` 的安全規則處理。
-* **Tenders**
-
-  * `award_date` 允許 `NULL`，輸出層保證字串日期，必要時回退 `created_at::date::text`。
-* **Flags**
-
-  * `flag_value >= 0 → green；< 0 → red`；輸出 `level = abs(flag_value)`。
-
-> 若未來需要 `News` 與公司關聯的中介表，建議新增 `news_company(company_id, news_id)` 以改善準確度與查詢性能。
