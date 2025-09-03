@@ -318,20 +318,7 @@ GET /v1/companies/:id/operations/political-donations?page=&pageSize=
 
 ---
 
-### 5.8 公司詳細 – Financial Report（iframe）
-
-```
-POST /v1/companies/:id/reports/iframe
-```
-
-* Body：`{ report: 'balance_sheet' | ...; period?: 'YYYY'|'YYYY-Qn'|'YYYY-MM-DD' }`
-* 200：`{ url, expiresAt }`
-* 權限：需登入
-* 快取：`no-store`
-
----
-
-### 5.9 公司詳細 – Flags
+### 5.8 公司詳細 – Flags
 
 ```
 GET /v1/companies/:id/flags?type=red|green&page=&pageSize=
@@ -344,9 +331,9 @@ GET /v1/companies/:id/flags?type=red|green&page=&pageSize=
 
 ---
 
-### 5.10 公司詳細 – Discussion
+### 5.9 公司詳細 – Discussion
 
-#### 5.10.1 Important Announcements（左側清單）
+#### 5.9.1 Important Announcements（左側清單）
 
 ```
 GET /v1/companies/:id/announcements?limit=20
@@ -356,7 +343,7 @@ GET /v1/companies/:id/announcements?limit=20
 * 200：`ReadonlyArray<AnnouncementItem>`（可回空陣列）
 * 快取：`s-maxage=300`
 
-#### 5.10.2 留言列表（右側留言牆）
+#### 5.9.2 留言列表（右側留言牆）
 
 ```
 GET /v1/companies/:id/comments?q=&sort=newest|oldest|most_liked&page=&pageSize=
