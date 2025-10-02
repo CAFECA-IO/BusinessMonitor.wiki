@@ -279,16 +279,16 @@ GET /v1/companies/:id/market?timeframe=<timeframe>
 GET /v1/companies/:id/market?from=<YYYY-MM-DD>&to=<YYYY-MM-DD>
 ```
 
-#### Query:
+**Query:**
  - timeframe (擇一): '1d' | '1w' | '1m' | '3m' | '6m' | '1y' | 'ytd' | 'all'。
  - from & to (需成對): YYYY-MM-DD 格式的日期字串。
  - timeframe 與 from/to 不可同時使用。若無任何參數，預設回傳 3m。
 
-#### 200: MarketDataPayload
+**200: MarketDataPayload**
 
-快取: s-maxage=30
+ - 快取: s-maxage=30
 
-#### 備註:
+**備註:**
 
  - API 會以資料庫中最新的交易日為基準，回溯計算 timeframe 的時間區間。
  - API 會根據查詢的時間跨度，自動決定回傳資料的精細度（日、週、月彙總）。
