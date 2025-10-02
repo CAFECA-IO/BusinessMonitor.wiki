@@ -272,7 +272,8 @@ GET /v1/companies/:id/basic
 
 ---
 
-5.5 公司詳細 – Market Info
+###  5.5 公司詳細 – Market Info
+
 ```
 GET /v1/companies/:id/market?timeframe=<timeframe>
 GET /v1/companies/:id/market?from=<YYYY-MM-DD>&to=<YYYY-MM-DD>
